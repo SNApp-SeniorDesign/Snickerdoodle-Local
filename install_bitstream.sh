@@ -5,5 +5,7 @@ else
     cp system.bit /boot/system.bit
 fi
 sync
-echo "this should return a number after reboot: devmem2 0x40400000 w"
 echo "run reboot when ready"
+
+# Working DMA read: devmem2 0x40400000 w
+# New gpio test read: devmem2 0x41200000 w

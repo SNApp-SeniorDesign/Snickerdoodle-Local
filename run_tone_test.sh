@@ -13,7 +13,6 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PCM_FILE="$1"
-TRANSFER_LENGTH=96000
 
 DDR_ADDR=0x18000000
 DMA_CONTROL=0x40400000
@@ -36,10 +35,23 @@ if [[ ! -f "$PCM_FILE" ]]; then
     exit 1
 fi
 
-if [[ $(stat -c%s "$PCM_FILE") -ne $TRANSFER_LENGTH ]]; then
-    echo "PCM file must be exactly $TRANSFER_LENGTH bytes."
+FILE_SIZE=$(stat -c%s "$PCM_FILE")
+
+if (( FILE_SIZE == 0 )); then
+    echo "PCM file is empty."
     exit 1
 fi
+
+if (( FILE_SIZE % 2 != 0 )); then
+    echo "PCM file must contain a whole number of 16-bit samples."
+    exit 1
+fi
+
+TRANSFER_LENGTH=$FILE_SIZE
+
+echo "PCM file: $PCM_FILE"
+echo "PCM size: $TRANSFER_LENGTH bytes"
+echo "Samples: $((TRANSFER_LENGTH / 2))"
 
 SILENCE_FILE="$SCRIPT_DIR/pcm_files/silence_48k.pcm"
 
@@ -48,8 +60,14 @@ if [[ "$PCM_FILE" != "$SILENCE_FILE" ]]; then
     bash "$SCRIPT_DIR/run_tone_test.sh" "$SILENCE_FILE" >/dev/null
 fi
 
-echo "Loading $PCM_FILE into DDR..."
-dd if="$PCM_FILE" of=/dev/mem bs=1M seek=384 conv=notrunc status=none
+echo "Loading PCM file into DDR..."
+dd if="$PCM_FILE" \
+   of=/dev/mem \
+   bs=1M \
+   seek=384 \
+   conv=notrunc \
+   status=none
+
 sync
 
 echo "Clearing detector flag..."
@@ -75,6 +93,7 @@ sleep 1
 
 STATUS_HEX=$(read_reg "$DMA_STATUS")
 FLAG_HEX=$(read_reg "$FLAG_GPIO")
+
 STATUS=$((STATUS_HEX))
 FLAG=$((FLAG_HEX))
 
