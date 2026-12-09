@@ -22,6 +22,8 @@ DMA_LENGTH=0x40400028
 FLAG_GPIO=0x41200000
 CLEAR_GPIO=0x41210000
 
+POWER_THRESHOLD=100000
+
 read_reg() {
     devmem2 "$1" w | awk '/Value at address/ { print $NF }'
 }
@@ -61,6 +63,7 @@ if [[ "$PCM_FILE" != "$SILENCE_FILE" ]]; then
 fi
 
 echo "Loading PCM file into DDR..."
+
 dd if="$PCM_FILE" \
    of=/dev/mem \
    bs=1M \
@@ -71,6 +74,7 @@ dd if="$PCM_FILE" \
 sync
 
 echo "Clearing detector flag..."
+
 write_reg "$CLEAR_GPIO" 1
 sleep 1
 write_reg "$CLEAR_GPIO" 0
@@ -106,12 +110,26 @@ if (( STATUS & 0x70 )); then
     exit 1
 fi
 
-if (( FLAG & 1 )); then
-    echo "DETECTED"
-else
-    echo "NOT DETECTED"
+echo
+echo "Reading Goertzel power..."
+
+POWER_OUTPUT=$(bash "$SCRIPT_DIR/power_mem_read.sh")
+echo "$POWER_OUTPUT"
+
+POWER=$(echo "$POWER_OUTPUT" | awk -F'= ' '/Power/ { print $2 }')
+
+if [[ -z "$POWER" ]]; then
+    echo "ERROR: Could not read Goertzel power."
+    exit 1
 fi
 
 echo
-echo "Reading Goertzel power..."
-bash "$SCRIPT_DIR/power_mem_read.sh"
+echo "Power: $POWER"
+echo "Power threshold: $POWER_THRESHOLD"
+
+if (( POWER >= POWER_THRESHOLD )); then
+    echo "DETECTED"
+    # TODO: add any curl calls etc. here
+else
+    echo "NOT DETECTED"
+fi
