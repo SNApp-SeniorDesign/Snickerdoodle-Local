@@ -129,7 +129,7 @@ echo "Power threshold: $POWER_THRESHOLD"
 
 if (( POWER >= POWER_THRESHOLD )); then
     echo "DETECTED"
-    # TODO: add any curl calls etc. here
+    bash "$SCRIPT_DIR/networking/send_event.sh"
 else
     echo "NOT DETECTED"
 fi
